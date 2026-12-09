@@ -19,10 +19,68 @@
   #hint { position: fixed; left: 0; right: 0; bottom: 18px; text-align: center; color: #c3d8ed; font-size: 12px; letter-spacing:.06em; pointer-events: none; z-index:2; text-shadow:0 0 12px #6ebeff; }
   button { position: fixed; top: 16px; right: 16px; z-index:3; background:linear-gradient(135deg,#ffffff20,#ffffff08); backdrop-filter:blur(12px); color:#fff2c9; border:1px solid #f6d88b66; border-radius:999px; padding:9px 17px; cursor:pointer; box-shadow:0 0 18px #e6b84b30, inset 0 0 12px #ffffff0b; transition:.25s ease; }
   button:hover { background:#f4ce7830; box-shadow:0 0 24px #f7d16c70; transform:translateY(-1px); }
+
+  /* Màn hình mở thiệp: chỉ phát nhạc sau thao tác chủ động của người xem */
+  #open-screen {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+    padding: 24px; cursor: pointer; text-align: center;
+    color: #fff4d2;
+    background:
+      radial-gradient(ellipse at 50% 42%, rgba(27,77,105,.72), rgba(4,13,29,.96) 72%),
+      #061225;
+    transition: opacity .9s ease, visibility .9s ease;
+  }
+  #open-screen::before, #open-screen::after {
+    content: "✦"; position: absolute; color: #ffe7a0; opacity: .7;
+    text-shadow: 0 0 12px #ffd76b, 0 0 28px #e6a83c;
+    animation: twinkle 2s ease-in-out infinite alternate;
+  }
+  #open-screen::before { top: 17%; left: 19%; font-size: 22px; }
+  #open-screen::after { right: 18%; bottom: 20%; font-size: 30px; animation-delay: .8s; }
+  #open-screen .open-card { max-width: 520px; }
+  #open-screen .open-icon {
+    font-size: clamp(54px, 10vw, 88px); line-height: 1.2; margin-bottom: 18px;
+    filter: drop-shadow(0 0 18px #f6c65b);
+    animation: float 2.8s ease-in-out infinite;
+  }
+  #open-screen .open-title {
+    font: 500 clamp(30px, 6vw, 52px)/1.15 Georgia, serif;
+    color: #fff3cf; text-shadow: 0 0 12px #fff1b0, 0 0 32px #e9a52b;
+    margin-bottom: 14px;
+  }
+  #open-screen .open-subtitle {
+    color: #d7e7f5; font-size: 14px; letter-spacing: .12em;
+    text-transform: uppercase; margin-bottom: 28px;
+  }
+  #open-screen .open-action {
+    display: inline-flex; align-items: center; gap: 10px;
+    border: 1px solid #f6d88b99; border-radius: 999px;
+    padding: 13px 25px; color: #fff2c9; font: inherit; letter-spacing: .08em;
+    background: linear-gradient(135deg, #ffffff22, #ffffff08);
+    box-shadow: 0 0 24px #e6b84b35, inset 0 0 14px #ffffff0b;
+    backdrop-filter: blur(12px);
+    animation: breathe 2s ease-in-out infinite;
+  }
+  #open-screen .open-note { margin-top: 18px; color: #9fb9d2; font-size: 12px; }
+  #open-screen.closed { opacity: 0; visibility: hidden; pointer-events: none; }
+  @keyframes twinkle { from { opacity: .25; transform: scale(.8) rotate(0); } to { opacity: 1; transform: scale(1.2) rotate(35deg); } }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  @keyframes breathe { 0%,100% { box-shadow: 0 0 18px #e6b84b25, inset 0 0 14px #ffffff0b; } 50% { box-shadow: 0 0 34px #e6b84b70, inset 0 0 18px #ffffff18; } }
+
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<audio id="bg-music" src="music.mp3" preload="auto" loop></audio>
+<div id="open-screen" role="button" tabindex="0" aria-label="Mở thiệp Giáng Sinh và phát nhạc">
+  <div class="open-card">
+    <div class="open-icon">🎄</div>
+    <div class="open-title">Merry Christmas</div>
+    <!-- <div class="open-subtitle">Một món quà nhỏ dành cho bạn</div> -->
+    <div class="open-action">✦ Chạm để mở ✦</div>
+    <div class="open-note">Nhấn vào màn hình</div>
+  </div>
+</div>
 <div id="brand">Merry Christmas<strong>Minh Phương</strong></div>
 <button id="replay">✦ Chạy lại</button>
 <div id="hint">KÉO CHUỘT ĐỂ XOAY CÂY</div>
@@ -237,6 +295,28 @@ const STRIDE = 14;
 const data = new Float32Array(N * STRIDE);
 parts.all.forEach((e, i) => {
     data.set([...e.p, ...e.n, ...e.col, ...e.anchor, e.t0, kindId(e.kind)], i * STRIDE);
+});
+
+// Mở thiệp và phát nhạc sau cú nhấn đầu tiên (đáp ứng chính sách autoplay của Chrome).
+const openScreen = document.getElementById('open-screen');
+const bgMusic = document.getElementById('bg-music');
+let hasOpened = false;
+function openCard() {
+    if (hasOpened) return;
+    hasOpened = true;
+    openScreen.classList.add('closed');
+    bgMusic.volume = 0.75;
+    bgMusic.play().catch(() => {
+        // Nếu không tìm thấy music.mp3, phần thiệp vẫn mở bình thường.
+        document.getElementById('hint').textContent = 'Không phát được nhạc — kiểm tra file music.mp3';
+    });
+}
+openScreen.addEventListener('click', openCard);
+openScreen.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openCard();
+    }
 });
 
 const canvas = document.getElementById('c');
