@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cây thông Noel</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background:
+    radial-gradient(ellipse at 50% 42%, rgba(25,75,104,.55) 0%, rgba(10,25,49,.7) 34%, transparent 68%),
+    radial-gradient(ellipse at 50% 110%, #17385a 0%, #071426 52%, #020711 100%);
+    font-family: system-ui, -apple-system, sans-serif; }
+  body::before, body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:1; }
+  body::before { background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,.42) 100%); }
+  body::after { opacity:.28; background-image: radial-gradient(2px 2px at 12% 22%, #fff 45%, transparent 55%), radial-gradient(1px 1px at 82% 18%, #b9eaff 45%, transparent 55%), radial-gradient(2px 2px at 91% 64%, #fff 45%, transparent 55%), radial-gradient(1px 1px at 22% 76%, #fff 45%, transparent 55%), radial-gradient(1px 1px at 68% 83%, #b9eaff 45%, transparent 55%); }
+  canvas { width: 100vw; height: 100vh; display: block; touch-action: none; cursor: grab; position:relative; z-index:0; }
+  #brand { position:fixed; top: clamp(18px,4vh,38px); left:0; right:0; text-align:center; z-index:2; pointer-events:none; color:#f8e8b2; letter-spacing:.34em; text-transform:uppercase; font-size:clamp(11px,1.5vw,15px); text-shadow:0 0 12px #ffd76b, 0 0 30px #e6a83c; }
+  #brand strong { display:block; margin-top:7px; font-family: Georgia,serif; font-weight:500; letter-spacing:.12em; font-size:clamp(25px,4vw,42px); color:#fff6d9; text-shadow:0 0 10px #fff1b0, 0 0 28px #f6c65b, 0 0 55px #e9a52b; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 18px; text-align: center; color: #c3d8ed; font-size: 12px; letter-spacing:.06em; pointer-events: none; z-index:2; text-shadow:0 0 12px #6ebeff; }
+  button { position: fixed; top: 16px; right: 16px; z-index:3; background:linear-gradient(135deg,#ffffff20,#ffffff08); backdrop-filter:blur(12px); color:#fff2c9; border:1px solid #f6d88b66; border-radius:999px; padding:9px 17px; cursor:pointer; box-shadow:0 0 18px #e6b84b30, inset 0 0 12px #ffffff0b; transition:.25s ease; }
+  button:hover { background:#f4ce7830; box-shadow:0 0 24px #f7d16c70; transform:translateY(-1px); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="brand">Merry Christmas<strong>Con Cặc</strong></div>
+<button id="replay">✦ Chạy lại</button>
+<div id="hint">KÉO CHUỘT ĐỂ XOAY CÂY</div>
+
+<script>
+// ======================= PHẦN TẠO CÂY (code gốc đã sửa) =======================
+const TAU = Math.PI * 2, Y0 = 0.3, Y1 = 2.62;
+
+function build(q, win, rng) {
+    const tips = [];
+
+    // --- mặt đất tuyết
+    {
+        const [g0, g1] = win('ground');
+        for (let i = 0; i < 4800; i++) {
+            const r = Math.sqrt(rng()) * 2.4, a = rng() * TAU;
+            const s = 0.9 + 0.1 * rng();
+            q.add([r * Math.cos(a), -0.005 + 0.01 * rng(), r * Math.sin(a)], [0, 1, 0],
+                [0.88 * s, 0.93 * s, 1 * s], 'ground', g0 + (g1 - g0) * rng());
+        }
+    }
+
+    // --- thân cây
+    let [a0, a1] = win('trunk');
+    for (let i = 0; i < 3400; i++) {
+        const h = rng() * 1.9, a = rng() * TAU, rad = 0.16 - 0.08 * h;
+        const bark = 0.8 + 0.3 * Math.sin(h * 90 + a * 3);
+        const p = [rad * Math.cos(a), h, rad * Math.sin(a)];
+        q.add(p, [Math.cos(a), 0, Math.sin(a)], [0.66 * bark, 0.4 * bark, 0.22 * bark],
+            'trunk', a0 + (a1 - a0) * h / 1.9, [p[0], 0, p[2]]);
+    }
+
+    // --- lá thông: từng tầng cành rủ xuống, dày ở đầu cành
+    [a0, a1] = win('needles');
+    for (let i = 0; i < 24; i++) {
+        const y = Y0 + (Y1 - Y0 - 0.05) * i / 24, R = envelope(y);
+        const nb = Math.round(7 + 12 * R), t0 = a0 + (a1 - a0) * i / 24;
+        for (let b = 0; b < nb; b++) {
+            const a = TAU * b / nb + i * 0.618 * TAU + 0.12 * rng.normal();
+            const L = R * (0.82 + 0.24 * rng()), n = Math.round(90 + 360 * R);
+            const d = [Math.cos(a), 0, Math.sin(a)], side = [-d[2], 0, d[0]];
+            for (let k = 0; k < n; k++) {
+                const s = rng() ** 0.65, spread = (0.035 + 0.11 * s) * rng.normal();
+                const yy = y + 0.07 * s * L - 0.22 * (s * L) ** 2 + 0.03 * rng.normal();
+                const p = [d[0] * s * L + side[0] * spread, yy, d[2] * s * L + side[2] * spread];
+                const nrm = [d[0] * 0.75 + 0.3 * rng.normal(), 0.5 + 0.3 * rng.normal(), d[2] * 0.75 + 0.3 * rng.normal()];
+                const tone = (0.35 + 0.65 * s ** 1.3) * (0.75 + 0.35 * rng());
+                const col = [0.06 + 0.1 * tone + 0.04 * rng(), 0.22 + 0.45 * tone, 0.1 + 0.12 * tone];
+                q.add(p, nrm, col, 'needle', t0 + 0.3 * s, [0, y, 0]);
+            }
+            tips.push([d[0], d[2], y, L]);
+        }
+    }
+
+    // --- tuyết đọng trên cành
+    [a0, a1] = win('snow');
+    for (const [dx, dz, y, L] of tips) {
+        for (let k = 0; k < 7; k++) {
+            const f = 0.5 + 0.5 * rng(), j = () => 0.03 * rng.normal();
+            const yy = y + 0.07 * f * L - 0.22 * (f * L) ** 2 + 0.035;
+            q.add([dx * f * L + j(), yy + j(), dz * f * L + j()], [0, 1, 0],
+                [0.9, 0.94, 1], 'snow', a0 + (a1 - a0) * rng());
+        }
+    }
+
+    // --- dây kim tuyến vàng quấn xoắn ốc
+    [a0, a1] = win('garland');
+    for (let i = 0; i < 3000; i++) {
+        const u = i / 3000, a = TAU * 3.6 * u;
+        const y = Y0 + 0.1 + (Y1 - Y0 - 0.45) * u - 0.07 * Math.abs(Math.sin(a * 2));
+        const r = envelope(y) * 0.98 + 0.03, w = 0.012 * rng.normal();
+        q.add([r * Math.cos(a), y + w, r * Math.sin(a)], [Math.cos(a), 0.3, Math.sin(a)],
+            [1, 0.76, 0.28], 'garland', a0 + (a1 - a0) * u);
+    }
+
+    // --- quả châu: đỏ, vàng, bạc
+    [a0, a1] = win('ornaments');
+    const ball = fib(160);
+    const paint = [[0.86, 0.1, 0.1], [0.95, 0.7, 0.22], [0.8, 0.07, 0.3], [0.85, 0.88, 0.95]];
+    for (let i = 0; i < 26; i++) {
+        const u = (i + 0.5) / 26;
+        const y = Y0 + 0.08 + (Y1 - Y0 - 0.5) * (1 - Math.sqrt(1 - u));
+        const a = i * 2.4 + rng(), r = envelope(y) * 0.95, size = 0.05 + 0.02 * rng();
+        const c = [r * Math.cos(a), y - 0.05, r * Math.sin(a)], t0 = a0 + (a1 - a0) * i / 26;
+        for (const v of ball) {
+            q.add(c.map((x, j) => x + v[j] * size), v, paint[i % 4], 'ball', t0);
+        }
+    }
+
+    // --- 170 bóng đèn vàng nhấp nháy
+    [a0, a1] = win('lights');
+    const bulb = [[1, 0.8, 0.38], [1, 0.88, 0.55], [1, 0.7, 0.3], [1, 0.95, 0.75]];
+    for (let i = 0; i < 170; i++) {
+        const u = (i + 0.5) / 170;
+        const y = Y0 + 0.04 + (Y1 - Y0 - 0.2) * (1 - Math.sqrt(1 - u));
+        const a = i * 2.39996 + 0.6 * rng(), r = envelope(y) * (0.9 + 0.12 * rng());
+        const k = i % 4;
+        q.add([r * Math.cos(a), y, r * Math.sin(a)], [Math.cos(a), 0.3, Math.sin(a)],
+            bulb[k], 'light', a0 + (a1 - a0) * i / 170);
+    }
+
+    // --- ngôi sao 3D trên đỉnh, có tia sáng
+    [a0, a1] = win('star');
+    const top = [0, Y1 + 0.12, 0], ro = 0.16, ri = 0.066;
+    const vtx = k => {
+        const a = Math.PI / 2 + k * TAU / 10, r = k % 2 ? ri : ro;
+        return [r * Math.cos(a), top[1] + r * Math.sin(a), 0];
+    };
+    for (const sgn of [1, -1]) {
+        const apex = [0, top[1], 0.04 * sgn];
+        for (let k = 0; k < 10; k++) {
+            const e1 = vtx(k).map((v, j) => v - apex[j]), e2 = vtx(k + 1).map((v, j) => v - apex[j]);
+            const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+            if (n[2] * sgn < 0) n.forEach((v, j) => { n[j] = -v; });
+            for (let i = 0; i < 260; i++) {
+                let u = rng(), v = rng();
+                if (u + v > 1) { u = 1 - u; v = 1 - v; }
+                q.add(apex.map((c, j) => c + e1[j] * u + e2[j] * v), n, [1, 0.62, 0.12],
+                    'star', a0 + (a1 - a0) * rng());
+            }
+        }
+    }
+    for (let j = 0; j < 8; j++) {
+        const a = j * TAU / 8, len = j % 2 ? 0.16 : j === 2 ? 0.44 : 0.3;
+        for (let i = 0; i < 80; i++) {
+            const r = 0.12 + len * i / 80;
+            q.add([r * Math.cos(a), top[1] + r * Math.sin(a), 0.06], [0, 0, 1], [1, 0.72, 0.24],
+                'ray' + '-/|\\'[j % 4], a0 + (a1 - a0) * i / 80);
+        }
+    }
+
+    // --- quà dưới gốc cây
+    [a0, a1] = win('gifts');
+    const red = [0.78, 0.07, 0.1], gold = [0.95, 0.78, 0.3], blue = [0.15, 0.35, 0.8], white = [0.95, 0.95, 1];
+    const boxes = [
+        [0.62, 0.78, 0.30, 0.26, red, gold],
+        [-0.82, 0.60, 0.34, 0.30, blue, white],
+        [1.00, -0.25, 0.24, 0.22, gold, red],
+        [-0.18, 1.02, 0.22, 0.18, blue, gold],
+        [-0.98, -0.42, 0.28, 0.26, red, white],
+        [0.20, -1.00, 0.30, 0.24, gold, blue],
+    ];
+    boxes.forEach(([x, z, w, h, col, rib], i) => {
+        const t0 = a0 + (a1 - a0) * i / boxes.length;
+        for (let k = 0; k < 2600; k++) {
+            const f = Math.floor(rng() * 5), u = rng() - 0.5, v = rng();
+            const c = Math.cos(f * TAU / 4), s = Math.sin(f * TAU / 4);
+            const p = f === 4
+                ? [x + u * w, h, z + (v - 0.5) * w]
+                : [x + c * w / 2 - s * u * w, v * h, z + s * w / 2 + c * u * w];
+            const tie = Math.abs(p[0] - x) < w * 0.09 || Math.abs(p[2] - z) < w * 0.09;
+            q.add(p, f === 4 ? [0, 1, 0] : [c, 0, s], tie ? rib : col, 'gift', t0 + 0.4 * rng());
+        }
+    });
+
+    // --- bông tuyết rơi nền
+    for (let i = 0; i < 420; i++) {
+        q.add([(rng() - 0.5) * 6, rng() * 4.5, (rng() - 0.5) * 6], [0, 1, 0], [1, 1, 1],
+            'flake', rng(), [0.15 + 0.25 * rng(), 0, 0]);
+    }
+}
+
+function envelope(y) {
+    const f = Math.min(1, Math.max(0, (y - Y0) / (Y1 - Y0)));
+    return 0.03 + 0.86 * (1 - f) ** 1.08;
+}
+
+function fib(n) {
+    return Array.from({ length: n }, (_, i) => {
+        const y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y);
+        const th = Math.PI * (3 - Math.sqrt(5)) * i;
+        return [r * Math.cos(th), y, r * Math.sin(th)];
+    });
+}
+
+class Parts {
+    constructor() { this.all = []; }
+    add(p, n, col, kind, t0, anchor = p) {
+        const l = Math.hypot(...n) || 1;
+        this.all.push({ p, n: n.map(v => v / l), col, kind, t0, anchor });
+    }
+}
+
+function makeRng(seed) {
+    let s = seed;
+    const rng = () => {
+        s = (s + 0x6d2b79f5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    rng.normal = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(TAU * rng());
+    return rng;
+}
+
+// ======================= PHẦN HIỂN THỊ (WebGL) =======================
+const KIND = { trunk: 0, needle: 1, snow: 2, garland: 3, ball: 4, light: 5, star: 6, ray: 7, gift: 8, flake: 9, ground: 10 };
+const kindId = k => k.startsWith('ray') ? KIND.ray : KIND[k];
+
+// thời điểm (giây) mỗi phần xuất hiện
+const SCHED = {
+    ground: [0, 1.5], trunk: [0.3, 2.2], needles: [1.5, 6], snow: [5.5, 7.5], garland: [6.5, 8.5],
+    ornaments: [8, 10], lights: [9.5, 11.5], star: [11, 12.5], gifts: [10.5, 13],
+};
+const win = k => SCHED[k];
+
+const parts = new Parts();
+build(parts, win, makeRng(2026));
+const N = parts.all.length;
+
+const STRIDE = 14;
+const data = new Float32Array(N * STRIDE);
+parts.all.forEach((e, i) => {
+    data.set([...e.p, ...e.n, ...e.col, ...e.anchor, e.t0, kindId(e.kind)], i * STRIDE);
+});
+
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: true });
+
+const VS = `
+attribute vec3 aPos; attribute vec3 aNrm; attribute vec3 aCol; attribute vec3 aAnc; attribute vec2 aTK;
+uniform mat4 uMVP; uniform float uTime, uScale, uAng;
+varying vec3 vCol;
+varying float vGlow;
+void main(){
+  float t0 = aTK.x, k = aTK.y;
+  vec3 p = aPos; float grow = 1.0;
+  float c = cos(uAng), s = sin(uAng);
+  vec3 n = normalize(aNrm);
+  n = vec3(c*n.x + s*n.z, n.y, -s*n.x + c*n.z);
+  if (k > 8.5 && k < 9.5) {
+    p = vec3(aPos.x + 0.15*sin(uTime*0.7 + t0*40.0), mod(aPos.y - uTime*aAnc.x, 4.5) - 0.2, aPos.z + 0.15*cos(uTime*0.6 + t0*40.0));
+  } else {
+    if (uTime < t0) { gl_Position = vec4(2.0,2.0,2.0,1.0); gl_PointSize = 0.0; return; }
+    float e = clamp((uTime - t0) / 1.2, 0.0, 1.0);
+    float ee = 1.0 - pow(1.0 - e, 3.0);
+    p = mix(aAnc, aPos, ee);
+    if (k > 1.5 && k < 2.5) p.y += (1.0 - ee) * 0.6;
+    grow = mix(0.2, 1.0, ee);
+  }
+  vec3 L = normalize(vec3(0.4, 0.7, 0.6));
+  float diff = max(dot(n, L), 0.0);
+  vec3 col = aCol * (0.35 + 0.75 * diff);
+  float base = 0.025;
+  float glow = 0.08;
+  if (k < 0.5) base = 0.035;
+  else if (k < 1.5) base = 0.024;
+  else if (k < 2.5) { base = 0.04; col = aCol * (0.75 + 0.35 * diff); }
+  else if (k < 3.5) {
+    float pulse = 0.82 + 0.18 * sin(uTime*2.4 + aPos.y*17.0);
+    base = 0.030 * pulse;
+    col = aCol * (0.92 + 0.22 * diff);
+    glow = 0.62 * pulse;
+  }
+  else if (k < 4.5) {
+    base = 0.040;
+    float sp = pow(max(dot(n, normalize(L + vec3(0.0,0.0,1.0))), 0.0), 30.0);
+    col = aCol * (0.58 + 0.42 * diff) + sp * 0.22;
+    glow = 0.78;
+  }
+  else if (k < 5.5) {
+    float tw = 0.65 + 0.35 * sin(uTime*2.5 + aPos.x*13.0 + aPos.y*7.0);
+    col = aCol * (1.05 + 0.32*tw);
+    base = 0.060 + 0.018 * tw;
+  }
+  else if (k < 6.5) {
+    float pulse = 0.92 + 0.08 * sin(uTime*1.8);
+    base = 0.058 * pulse;
+    col = vec3(1.0, 0.70, 0.20) * (0.92 + 0.08 * pulse);
+    glow = 1.35 * pulse;
+  }
+  else if (k < 7.5) {
+    base = 0.046;
+    col = vec3(1.0, 0.76, 0.30);
+    glow = 0.82;
+  }
+  else if (k < 8.5) { base = 0.028; col = aCol * (0.4 + 0.8 * diff); }
+  else if (k < 9.5) { base = 0.018; col = vec3(0.78, 0.88, 1.0); }
+  else { base = 0.025; col = aCol * (0.72 + 0.22 * diff); }
+  vec4 pos = uMVP * vec4(p, 1.0);
+  gl_Position = pos;
+  gl_PointSize = max(1.0, uScale * base * grow / pos.w);
+  vCol = col;
+  vGlow = glow;
+}`;
+const FS = `
+precision mediump float;
+varying vec3 vCol;
+varying float vGlow;
+void main(){
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c);
+  if (d > 0.5) discard;
+
+  // Lõi rõ nét + quầng sáng mềm, giữ nguyên màu vàng/đỏ/xanh của vật trang trí.
+  // Phần lõi gần như đục để vật thể không bị nhìn xuyên.
+  // Quầng sáng chỉ nằm quanh lõi, không làm mất màu gốc.
+  float core = 1.0 - smoothstep(0.16, 0.34, d);
+  float halo = exp(-d * 9.0) * vGlow * 0.34;
+  float outer = exp(-d * 5.0) * vGlow * 0.10;
+  float alpha = clamp(0.98 * core + halo + outer, 0.0, 1.0);
+  if (alpha < 0.12) discard;
+  vec3 color = vCol * (0.92 + core * 0.20) + vCol * (halo * 0.42 + outer * 0.18);
+  gl_FragColor = vec4(color, alpha);
+}`;
+
+function shader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+[['aPos', 3, 0], ['aNrm', 3, 3], ['aCol', 3, 6], ['aAnc', 3, 9], ['aTK', 2, 12]].forEach(([name, size, off]) => {
+    const loc = gl.getAttribLocation(prog, name);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, STRIDE * 4, off * 4);
+});
+const U = n => gl.getUniformLocation(prog, n);
+const uMVP = U('uMVP'), uTime = U('uTime'), uScale = U('uScale'), uAng = U('uAng');
+
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+gl.depthMask(true);
+gl.clearColor(0, 0, 0, 0);
+
+// ---- ma trận (column-major)
+const persp = (f, a, n, fa) => { const t = 1 / Math.tan(f / 2); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]; };
+const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
+const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
+const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; };
+const trans = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+
+// ---- điều khiển
+let ang = 0, dragging = false, lastX = 0, start = performance.now(), last = start;
+canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
+canvas.addEventListener('pointerup', () => { dragging = false; canvas.style.cursor = 'grab'; });
+canvas.addEventListener('pointermove', e => { if (dragging) { ang += (e.clientX - lastX) * 0.01; lastX = e.clientX; } });
+document.getElementById('replay').onclick = () => { start = performance.now(); };
+
+function frame(now) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.floor(canvas.clientWidth * dpr), H = Math.floor(canvas.clientHeight * dpr);
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    gl.viewport(0, 0, W, H);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const dt = (now - last) / 1000; last = now;
+    if (!dragging) ang += dt * 0.25;
+
+    const fov = 40 * Math.PI / 180, aspect = W / H;
+    const dist = Math.max(5.6, 3.2 / (aspect * Math.tan(fov / 2)));
+    const V = mul(trans(0, 0, -dist), mul(rotX(0.15), trans(0, -1.5, 0)));
+    const mvp = mul(persp(fov, aspect, 0.1, 50), mul(V, rotY(ang)));
+
+    gl.uniformMatrix4fv(uMVP, false, new Float32Array(mvp));
+    gl.uniform1f(uTime, (now - start) / 1000);
+    gl.uniform1f(uScale, H / (2 * Math.tan(fov / 2)) * 0.88);
+    gl.uniform1f(uAng, ang);
+    gl.drawArrays(gl.POINTS, 0, N);
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
