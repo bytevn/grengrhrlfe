@@ -304,6 +304,7 @@ let hasOpened = false;
 function openCard() {
     if (hasOpened) return;
     hasOpened = true;
+    start = performance.now(); // Chỉ bắt đầu mọc cây sau khi người xem nhấn mở.
     openScreen.classList.add('closed');
     bgMusic.volume = 0.75;
     bgMusic.play().catch(() => {
@@ -447,11 +448,11 @@ const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 
 const trans = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 
 // ---- điều khiển
-let ang = 0, dragging = false, lastX = 0, start = performance.now(), last = start;
+let ang = 0, dragging = false, lastX = 0, start = null, last = performance.now();
 canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
 canvas.addEventListener('pointerup', () => { dragging = false; canvas.style.cursor = 'grab'; });
 canvas.addEventListener('pointermove', e => { if (dragging) { ang += (e.clientX - lastX) * 0.01; lastX = e.clientX; } });
-document.getElementById('replay').onclick = () => { start = performance.now(); };
+document.getElementById('replay').onclick = () => { if (hasOpened) start = performance.now(); };
 
 function frame(now) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -469,7 +470,7 @@ function frame(now) {
     const mvp = mul(persp(fov, aspect, 0.1, 50), mul(V, rotY(ang)));
 
     gl.uniformMatrix4fv(uMVP, false, new Float32Array(mvp));
-    gl.uniform1f(uTime, (now - start) / 1000);
+    gl.uniform1f(uTime, start === null ? -1 : (now - start) / 1000);
     gl.uniform1f(uScale, H / (2 * Math.tan(fov / 2)) * 0.88);
     gl.uniform1f(uAng, ang);
     gl.drawArrays(gl.POINTS, 0, N);
